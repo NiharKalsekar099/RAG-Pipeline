@@ -19,7 +19,7 @@ flowchart LR
 
 > [!NOTE]
 > **Reusing Phase 1 Modules**:
-> Phase 2 will reuse [embeddings.py](embeddings.py) (`create_embeddings`, `EMBEDDING_MODEL`, `VECTOR_SIZE`) and [vector_store.py](vector_store.py) (`get_qdrant_client`, `DEFAULT_COLLECTION_NAME`), and read `OPENAI_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, and `QDRANT_COLLECTION_NAME` (`people_rag`) from `basic_rag/.env`.
+> Phase 2 will reuse [embeddings.py](../embeddings.py) (`create_embeddings`, `EMBEDDING_MODEL`, `VECTOR_SIZE`) and [vector_store.py](../vector_store.py) (`get_qdrant_client`, `DEFAULT_COLLECTION_NAME`), and read `OPENAI_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, and `QDRANT_COLLECTION_NAME` (`people_rag`) from `basic_rag/.env`.
 
 ---
 
@@ -39,13 +39,13 @@ flowchart LR
 
 Following Phase 1's modular layout, each responsibility gets its own file inside `basic_rag/`:
 
-- [retriever.py](retriever.py) — embeds the query and retrieves top-k matching chunks from Qdrant
-- [llm.py](llm.py) — formats retrieved chunks into a grounded prompt and calls OpenAI Chat Completions
-- [querying_pipeline.py](querying_pipeline.py) — CLI entrypoint tying retrieval and generation together
+- [retriever.py](../retriever.py) — embeds the query and retrieves top-k matching chunks from Qdrant
+- [llm.py](../llm.py) — formats retrieved chunks into a grounded prompt and calls OpenAI Chat Completions
+- [querying_pipeline.py](../querying_pipeline.py) — CLI entrypoint tying retrieval and generation together
 
 ---
 
-#### [NEW] [retriever.py](retriever.py) (Steps 1–2: Query Embedding & Vector DB Retrieval)
+#### [NEW] [retriever.py](../retriever.py) (Steps 1–2: Query Embedding & Vector DB Retrieval)
 
 - Define a `RetrievedChunk` dataclass holding `person`, `section`, `source_file`, `chunk_index`, `text`, and `score`.
 - `retrieve_relevant_chunks(query_text, top_k=5, score_threshold=0.35, collection_name=...) -> list[RetrievedChunk]`:
@@ -55,7 +55,7 @@ Following Phase 1's modular layout, each responsibility gets its own file inside
 
 ---
 
-#### [NEW] [llm.py](llm.py) (Steps 3–4: Prompt Assembly & LLM Response Generation)
+#### [NEW] [llm.py](../llm.py) (Steps 3–4: Prompt Assembly & LLM Response Generation)
 
 - Define `DEFAULT_CHAT_MODEL = "gpt-4o-mini"` and `SYSTEM_PROMPT`:
   ```text
@@ -77,7 +77,7 @@ Following Phase 1's modular layout, each responsibility gets its own file inside
 
 ---
 
-#### [NEW] [querying_pipeline.py](querying_pipeline.py) (CLI Orchestrator)
+#### [NEW] [querying_pipeline.py](../querying_pipeline.py) (CLI Orchestrator)
 
 - Loads `basic_rag/.env`.
 - Parses CLI arguments:

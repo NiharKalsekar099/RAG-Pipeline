@@ -2,14 +2,14 @@
 
 ## Changes Made
 - **`.env`**: Updated from `KEY:VALUE` to standard `KEY=VALUE` format (`QDRANT_API_KEY`, `QDRANT_URL`, `QDRANT_COLLECTION_NAME=rag_demo`).
-- **[requirements.txt](requirements.txt)**: Added `qdrant-client>=1.12.0`, `fastembed>=0.4.0`, and `python-dotenv>=1.0.0`.
-- **[indexing_pipeline.py](qdrant_basics/indexing_pipeline.py)**:
+- **[requirements.txt](../requirements.txt)**: Added `qdrant-client>=1.12.0`, `fastembed>=0.4.0`, and `python-dotenv>=1.0.0`.
+- **[indexing_pipeline.py](indexing_pipeline.py)**:
   - Connects to Qdrant Cloud and creates the `rag_demo` collection (`384` dimensions, `Cosine` distance) if it does not already exist.
-  - Parses the 30 `menu_items` from [data.txt](qdrant_basics/data.txt) using `ast.literal_eval`.
+  - Parses the 30 `menu_items` from [data.txt](data.txt) using `ast.literal_eval`.
   - Embeds each item locally using `BAAI/bge-small-en-v1.5` (`fastembed`, no API key required) and upserts `PointStruct` records with `name`, `description`, `price`, `category`, and `text` payloads.
   - Verifies storage immediately via `client.count(...)` and `client.scroll(..., limit=5)`.
   - Includes inline comments explaining each step.
-- **[querying_pipeline.py](qdrant_basics/querying_pipeline.py)**:
+- **[querying_pipeline.py](querying_pipeline.py)**:
   - Connects to Qdrant Cloud, embeds a natural-language query using `BAAI/bge-small-en-v1.5`, and queries `rag_demo` with `client.query_points(...)`.
   - Prints the top-3 matching menu items with cosine similarity scores and payloads.
   - Includes inline comments explaining each step.

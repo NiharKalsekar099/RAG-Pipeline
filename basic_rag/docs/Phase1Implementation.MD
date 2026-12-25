@@ -41,7 +41,7 @@ Please confirm or adjust these defaults when reviewing the plan:
 
 ### 1. Dependencies
 
-#### [MODIFY] [requirements.txt](../requirements.txt)
+#### [MODIFY] [requirements.txt](../../requirements.txt)
 Add `openai`, `qdrant-client`, and `python-dotenv` so project dependencies are documented and reproducible.
 
 ---
@@ -50,13 +50,13 @@ Add `openai`, `qdrant-client`, and `python-dotenv` so project dependencies are d
 
 Split into focused, readable modules inside `basic_rag/` so each stage has its own file (and `embeddings.py` / `vector_store.py` can be reused directly in Phase 2):
 
-- [loader.py](loader.py) — loads raw `.txt` documents from `basic_rag/data/`
-- [cleaning.py](cleaning.py) — cleans Wikipedia artifacts and splits into section-aware chunks
-- [embeddings.py](embeddings.py) — creates 1536-dim embeddings via OpenAI `text-embedding-3-small`
-- [vector_store.py](vector_store.py) — initializes the Qdrant `people` collection and upserts vectors + metadata
-- [indexing_pipeline.py](indexing_pipeline.py) — orchestrates the full Phase 1 pipeline (with `--dry-run` support)
+- [loader.py](../loader.py) — loads raw `.txt` documents from `basic_rag/data/`
+- [cleaning.py](../cleaning.py) — cleans Wikipedia artifacts and splits into section-aware chunks
+- [embeddings.py](../embeddings.py) — creates 1536-dim embeddings via OpenAI `text-embedding-3-small`
+- [vector_store.py](../vector_store.py) — initializes the Qdrant `people` collection and upserts vectors + metadata
+- [indexing_pipeline.py](../indexing_pipeline.py) — orchestrates the full Phase 1 pipeline (with `--dry-run` support)
 
-#### [NEW] [loader.py](loader.py) (Step 1: Document Loading)
+#### [NEW] [loader.py](../loader.py) (Step 1: Document Loading)
 - Read all `.txt` files from `basic_rag/data/` using `pathlib.Path` with `encoding="utf-8"`.
 - Map filenames to canonical person names:
   ```python
@@ -67,7 +67,7 @@ Split into focused, readable modules inside `basic_rag/` so each stage has its o
   }
   ```
 
-#### [NEW] [cleaning.py](cleaning.py) (Steps 2–3: Data Cleaning & Section-Aware Chunking)
+#### [NEW] [cleaning.py](../cleaning.py) (Steps 2–3: Data Cleaning & Section-Aware Chunking)
 Each raw document string goes through a deterministic cleaning function `clean_text(raw: str) -> str`:
 1. **Unicode normalization**: `unicodedata.normalize("NFC", raw)` and normalize `\r\n` → `\n`.
 2. **Remove Wikipedia citation markers**: Strip `[1]`, `[19][98]`, `[e]`, `[f]`, `[g]`, `[page needed]` via regex `r"\[\d+\]|\[[a-z]\]|\[page needed\]"`.
@@ -94,7 +94,7 @@ Instead of splitting blindly across unrelated topics, `chunk_document(text, pers
    - Adjacent chunks within the same section carry up to `150` characters of trailing overlap from the previous chunk.
 4. **Minimum chunk filter**: Discard tiny stray fragments (e.g., `< 40` characters such as isolated image captions).
 
-#### [NEW] [embeddings.py](embeddings.py) (Step 4: Create Embeddings — OpenAI `text-embedding-3-small`)
+#### [NEW] [embeddings.py](../embeddings.py) (Step 4: Create Embeddings — OpenAI `text-embedding-3-small`)
 - Load `OPENAI_API_KEY` from `basic_rag/.env` via `load_dotenv(dotenv_path=Path(__file__).parent / ".env")`.
 - Initialize `OpenAI(api_key=OPENAI_API_KEY)`.
 - **Contextualized Embedding Input** (key design choice):
@@ -106,7 +106,7 @@ Instead of splitting blindly across unrelated topics, `chunk_document(text, pers
 - Call `client.embeddings.create(model="text-embedding-3-small", input=batch, dimensions=1536)` in batches (e.g., 50 chunks per request).
 - Verify each returned embedding has length `1536`.
 
-#### [NEW] [vector_store.py](vector_store.py) (Step 5: Store Embeddings & Metadata in Qdrant `people` Collection)
+#### [NEW] [vector_store.py](../vector_store.py) (Step 5: Store Embeddings & Metadata in Qdrant `people` Collection)
 - Load `QDRANT_URL`, `QDRANT_API_KEY`, and `COLLECTION_NAME = os.getenv("QDRANT_COLLECTION_NAME", "people")` from `basic_rag/.env`.
 - Create collection `COLLECTION_NAME` (`"people"`) if it does not exist:
   ```python
@@ -131,7 +131,7 @@ Instead of splitting blindly across unrelated topics, `chunk_document(text, pers
     }
     ```
 
-#### [NEW] [indexing_pipeline.py](indexing_pipeline.py) (Orchestrator)
+#### [NEW] [indexing_pipeline.py](../indexing_pipeline.py) (Orchestrator)
 - Ties together `loader.py` → `cleaning.py` → `embeddings.py` → `vector_store.py`.
 - Supports `--dry-run` to run loading, cleaning, and chunking locally without calling OpenAI or Qdrant.
 

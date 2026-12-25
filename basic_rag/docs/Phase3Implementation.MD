@@ -33,7 +33,7 @@ flowchart LR
 
 ### 1. BM25 Text Preprocessing
 
-#### [MODIFY] [cleaning.py](cleaning.py)
+#### [MODIFY] [cleaning.py](../cleaning.py)
 Kept `clean_text()` and `chunk_document()` unchanged so dense embeddings and `payload["text"]` retain full natural-language quality. Added:
 - `DEFAULT_STOPWORDS`: Compact English stopword set (`frozenset[str]`).
 - `clean_for_bm25(text, stopwords=DEFAULT_STOPWORDS) -> list[str]`:
@@ -46,7 +46,7 @@ Kept `clean_text()` and `chunk_document()` unchanged so dense embeddings and `pa
 
 ### 2. BM25 Sparse Vector Generation
 
-#### [NEW] [sparse_embeddings.py](sparse_embeddings.py)
+#### [NEW] [sparse_embeddings.py](../sparse_embeddings.py)
 - **Constants**: `DENSE_VECTOR_NAME = "dense"`, `SPARSE_VECTOR_NAME = "sparse"`, `BM25_K1 = 1.5`, `BM25_B = 0.75`.
 - **`token_to_index(token: str) -> int`**: Deterministically maps each token to a non-negative 31-bit integer index using `zlib.crc32(token.encode("utf-8")) & 0x7FFFFFFF`.
 - **`create_sparse_embeddings(texts: list[str], k1=1.5, b=0.75) -> list[SparseVector]`**:
@@ -60,7 +60,7 @@ Kept `clean_text()` and `chunk_document()` unchanged so dense embeddings and `pa
 
 ### 3. Hybrid-Ready Qdrant Vector Store
 
-#### [MODIFY] [vector_store.py](vector_store.py)
+#### [MODIFY] [vector_store.py](../vector_store.py)
 - Added `DEFAULT_HYBRID_COLLECTION_NAME = "people_hybrid"`.
 - Extended `ensure_collection(..., enable_sparse=False)` so when `enable_sparse=True`, it configures:
   - `vectors_config={"dense": VectorParams(size=1536, distance=Distance.COSINE)}`
@@ -71,16 +71,16 @@ Kept `clean_text()` and `chunk_document()` unchanged so dense embeddings and `pa
 
 ### 4. Indexing & Sparse Querying Pipelines
 
-#### [MODIFY] [indexing_pipeline.py](indexing_pipeline.py)
+#### [MODIFY] [indexing_pipeline.py](../indexing_pipeline.py)
 - Reuses `prepare_chunks()` (`load_documents` + `clean_text` + `chunk_document`).
 - Generates both dense embeddings (`create_embeddings`) and BM25 sparse vectors (`create_sparse_embeddings`), then upserts both into `people_hybrid` (configured via `QDRANT_HYBRID_COLLECTION_NAME`).
 - Updated `--dry-run` to also preview sample `clean_for_bm25()` tokens.
 
-#### [MODIFY] [retriever.py](retriever.py)
+#### [MODIFY] [retriever.py](../retriever.py)
 - Added `mode: str = "dense"` to `retrieve_relevant_chunks(...)` supporting `"dense"` and `"sparse"`.
 - In `"sparse"` mode, builds `create_sparse_query_vector(query_text)` and queries Qdrant with `using="sparse"` (without the `[0, 1]` cosine `score_threshold`, since BM25 scores are unbounded positive floats).
 
-#### [MODIFY] [querying_pipeline.py](querying_pipeline.py)
+#### [MODIFY] [querying_pipeline.py](../querying_pipeline.py)
 - Added `--mode` (`choices=["dense", "sparse"]`, default `"sparse"`).
 - In `sparse` mode, prints the retrieved chunks with person, section, source file, chunk index, BM25 score, and full chunk text directly without calling the OpenAI LLM.
 

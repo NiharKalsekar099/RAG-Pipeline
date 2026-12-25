@@ -1,18 +1,12 @@
 # RAG Pipeline
 
-Hands-on Retrieval-Augmented Generation (RAG) implementations built with Python, **Qdrant Cloud**, local embeddings (`fastembed`), and **OpenAI** (`text-embedding-3-small` & `gpt-4o-mini`).
+A modular Retrieval-Augmented Generation (RAG) pipeline built with Python, **Qdrant Cloud**, and **OpenAI** (`text-embedding-3-small` & `gpt-4o-mini`), supporting both **dense semantic search** and **sparse BM25 keyword retrieval**.
 
 ---
 
 ## What Has Been Built
 
-### 1. `qdrant_basics/` — Minimal Qdrant Cloud Pipeline
-A lightweight introduction to vector indexing and semantic search with Qdrant Cloud (no OpenAI API key required):
-- **Indexing (`qdrant_basics/indexing_pipeline.py`)**: Parses 30 restaurant menu items from `qdrant_basics/data.txt`, generates 384-dimensional embeddings locally using `BAAI/bge-small-en-v1.5` (`fastembed`), creates the `rag_demo` Cosine collection in Qdrant Cloud, and upserts points with structured metadata (`name`, `description`, `price`, `category`, `text`).
-- **Querying (`qdrant_basics/querying_pipeline.py`)**: Embeds natural-language queries with `BAAI/bge-small-en-v1.5` and retrieves top matching dishes from Qdrant Cloud via `query_points`.
-
-### 2. `basic_rag/` — End-to-End Modular RAG Pipeline
-A two-phase RAG system over biographical Wikipedia text files (`altman.txt`, `musk.txt`, `dario.txt` in `basic_rag/data/`):
+A multi-phase RAG system over biographical Wikipedia text files (`altman.txt`, `musk.txt`, `dario.txt` in `basic_rag/data/`):
 
 - **Phase 1 — Indexing Pipeline (`basic_rag/indexing_pipeline.py`)**:
   - **Document Loading (`basic_rag/loader.py`)**: Loads raw `.txt` files and maps them to canonical person names (`Sam Altman`, `Elon Musk`, `Dario Amodei`).
@@ -38,6 +32,11 @@ A two-phase RAG system over biographical Wikipedia text files (`altman.txt`, `mu
 .
 ├── basic_rag/
 │   ├── data/                   # Biographical knowledge-base text files
+│   ├── docs/                   # Phase 1–3 implementation notes & architecture diagram
+│   │   ├── ARCHITECTURE.md
+│   │   ├── Phase1Implementation.MD
+│   │   ├── Phase2Implementation.MD
+│   │   └── Phase3Implementation.MD
 │   ├── loader.py               # Phase 1: Document loader
 │   ├── cleaning.py             # Phase 1 & 3: Text cleaning, chunking, and BM25 tokenization
 │   ├── embeddings.py           # Phase 1 & 2: OpenAI dense embedding generation
@@ -46,18 +45,8 @@ A two-phase RAG system over biographical Wikipedia text files (`altman.txt`, `mu
 │   ├── indexing_pipeline.py    # Phase 1 & 3: Indexing CLI orchestrator
 │   ├── retriever.py            # Phase 2 & 3: Dense & sparse BM25 Qdrant retrieval
 │   ├── llm.py                  # Phase 2: Grounded prompt & OpenAI chat completion
-│   ├── querying_pipeline.py    # Phase 2 & 3: Interactive / single-shot Q&A CLI (--mode sparse|dense)
-│   ├── Phase1Implementation.MD # Phase 1 design notes
-│   ├── Phase2Implementation.MD # Phase 2 design notes
-│   ├── Phase3Implementation.MD # Phase 3 (BM25 sparse retrieval) design notes
-│   └── ARCHITECTURE.md         # Visual diagram of dense vs. sparse retrieval
-├── qdrant_basics/
-│   ├── data.txt                # 30 restaurant menu items dataset
-│   ├── indexing_pipeline.py    # Local fastembed + Qdrant Cloud indexing script
-│   └── querying_pipeline.py    # Local fastembed + Qdrant Cloud search script
+│   └── querying_pipeline.py    # Phase 2 & 3: Interactive / single-shot Q&A CLI (--mode sparse|dense)
 ├── requirements.txt            # Core Python dependencies
-├── implementation.md           # qdrant_basics implementation plan
-├── walkthrough.md              # qdrant_basics walkthrough & verification notes
 └── .gitignore
 ```
 
@@ -69,16 +58,15 @@ A two-phase RAG system over biographical Wikipedia text files (`altman.txt`, `mu
    ```bash
    pip install -r requirements.txt
    ```
-   *(For `qdrant_basics/`, also install `fastembed>=0.4.0` if not already installed.)*
 
 2. **Configure environment variables**:
-   Create `.env` (for `qdrant_basics/`) and/or `basic_rag/.env` (for `basic_rag/`) with your credentials:
+   Create `basic_rag/.env` with your credentials:
    ```env
    QDRANT_URL=your_qdrant_cloud_url
    QDRANT_API_KEY=your_qdrant_api_key
    QDRANT_COLLECTION_NAME=people_rag
    QDRANT_HYBRID_COLLECTION_NAME=people_hybrid
-   OPENAI_API_KEY=your_openai_api_key   # Required for basic_rag dense embeddings & LLM
+   OPENAI_API_KEY=your_openai_api_key
    ```
 
 3. **Run `basic_rag`**:
