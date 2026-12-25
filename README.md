@@ -50,6 +50,7 @@ A two-phase RAG system over biographical Wikipedia text files (`altman.txt`, `mu
 │   ├── Phase1Implementation.MD # Phase 1 design notes
 │   ├── Phase2Implementation.MD # Phase 2 design notes
 │   ├── Phase3Implementation.MD # Phase 3 (BM25 sparse retrieval) design notes
+│   ├── ARCHITECTURE.md         # Visual diagram of dense vs. sparse retrieval
 │   └── README.MD               # Basic RAG phase checklist
 ├── qdrant_basics/
 │   ├── data.txt                # 30 restaurant menu items dataset
