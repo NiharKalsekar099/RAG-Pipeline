@@ -3,12 +3,22 @@
 import os
 import uuid
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, PayloadSchemaType, PointStruct, VectorParams
+from qdrant_client.models import (
+    Distance,
+    Modifier,
+    PayloadSchemaType,
+    PointStruct,
+    SparseVector,
+    SparseVectorParams,
+    VectorParams,
+)
 
 from cleaning import TextChunk
 from embeddings import VECTOR_SIZE
+from sparse_embeddings import DENSE_VECTOR_NAME, SPARSE_VECTOR_NAME
 
 DEFAULT_COLLECTION_NAME = "people"
+DEFAULT_HYBRID_COLLECTION_NAME = "people_hybrid"
 
 
 def get_qdrant_client(
@@ -27,14 +37,30 @@ def ensure_collection(
     client: QdrantClient,
     collection_name: str = DEFAULT_COLLECTION_NAME,
     vector_size: int = VECTOR_SIZE,
+    enable_sparse: bool = False,
 ) -> None:
     """Create the target Qdrant collection and 'person' payload index if missing."""
     if not client.collection_exists(collection_name=collection_name):
-        print(f"Creating collection '{collection_name}' (size={vector_size}, distance=Cosine)...")
-        client.create_collection(
-            collection_name=collection_name,
-            vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE),
-        )
+        if enable_sparse:
+            print(
+                f"Creating hybrid collection '{collection_name}' "
+                f"(dense={vector_size} Cosine, sparse=BM25/IDF)..."
+            )
+            client.create_collection(
+                collection_name=collection_name,
+                vectors_config={
+                    DENSE_VECTOR_NAME: VectorParams(size=vector_size, distance=Distance.COSINE)
+                },
+                sparse_vectors_config={
+                    SPARSE_VECTOR_NAME: SparseVectorParams(modifier=Modifier.IDF)
+                },
+            )
+        else:
+            print(f"Creating collection '{collection_name}' (size={vector_size}, distance=Cosine)...")
+            client.create_collection(
+                collection_name=collection_name,
+                vectors_config=VectorParams(size=vector_size, distance=Distance.COSINE),
+            )
     else:
         print(f"Collection '{collection_name}' already exists.")
 
@@ -56,15 +82,24 @@ def upsert_chunks(
     vectors: list[list[float]],
     collection_name: str = DEFAULT_COLLECTION_NAME,
     batch_size: int = 100,
+    sparse_vectors: list[SparseVector] | None = None,
 ) -> int:
-    """Upsert chunk vectors and structured metadata payloads into Qdrant Cloud."""
+    """Upsert chunk dense (and optional sparse) vectors and metadata into Qdrant Cloud."""
     if len(chunks) != len(vectors):
         raise ValueError(f"Chunk count ({len(chunks)}) does not match vector count ({len(vectors)})")
+    if sparse_vectors is not None and len(chunks) != len(sparse_vectors):
+        raise ValueError(
+            f"Chunk count ({len(chunks)}) does not match sparse vector count ({len(sparse_vectors)})"
+        )
 
     points = [
         PointStruct(
             id=build_point_id(chunk.source_file, chunk.chunk_index),
-            vector=vector,
+            vector=(
+                {DENSE_VECTOR_NAME: vector, SPARSE_VECTOR_NAME: sparse_vectors[i]}
+                if sparse_vectors is not None
+                else vector
+            ),
             payload={
                 "person": chunk.person,
                 "source_file": chunk.source_file,
@@ -74,7 +109,7 @@ def upsert_chunks(
                 "text": chunk.text,
             },
         )
-        for chunk, vector in zip(chunks, vectors)
+        for i, (chunk, vector) in enumerate(zip(chunks, vectors))
     ]
 
     for start in range(0, len(points), batch_size):

@@ -12,7 +12,7 @@ from retriever import (
     RetrievedChunk,
     retrieve_relevant_chunks,
 )
-from vector_store import DEFAULT_COLLECTION_NAME
+from vector_store import DEFAULT_COLLECTION_NAME, DEFAULT_HYBRID_COLLECTION_NAME
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 
@@ -31,6 +31,24 @@ def print_retrieved_sources(chunks: list[RetrievedChunk]) -> None:
         )
 
 
+def print_sparse_chunks(chunks: list[RetrievedChunk]) -> None:
+    """Print retrieved chunks in full for sparse BM25 search."""
+    if not chunks:
+        print("\nNo matching chunks found for the given query.\n")
+        return
+
+    print(f"\n[Sparse BM25 Search — Retrieved {len(chunks)} chunks]")
+    print("=" * 60)
+    for idx, chunk in enumerate(chunks, start=1):
+        print(
+            f"\n[{idx}] {chunk.person} — {chunk.section} "
+            f"({chunk.source_file}, chunk {chunk.chunk_index}, BM25 score: {chunk.score:.4f})"
+        )
+        print("-" * 60)
+        print(chunk.text)
+    print("\n" + "=" * 60 + "\n")
+
+
 def answer_query(
     query_text: str,
     top_k: int,
@@ -38,14 +56,20 @@ def answer_query(
     collection_name: str,
     model: str,
     show_sources: bool,
+    mode: str = "dense",
 ) -> None:
-    """Retrieve matching chunks and print the grounded LLM response."""
+    """Retrieve matching chunks (sparse-only prints chunks; dense runs RAG + LLM)."""
     chunks = retrieve_relevant_chunks(
         query_text=query_text,
         top_k=top_k,
-        score_threshold=threshold,
+        score_threshold=None if mode == "sparse" else threshold,
         collection_name=collection_name,
+        mode=mode,
     )
+    if mode == "sparse":
+        print_sparse_chunks(chunks)
+        return
+
     if show_sources:
         print_retrieved_sources(chunks)
 
@@ -59,9 +83,10 @@ def run_interactive_loop(
     collection_name: str,
     model: str,
     show_sources: bool,
+    mode: str = "dense",
 ) -> None:
     """Run an interactive Q&A loop until the user types 'exit' or 'quit'."""
-    print(f"Interactive RAG Q&A (collection='{collection_name}', model='{model}')")
+    print(f"Interactive RAG Q&A (mode='{mode}', collection='{collection_name}', model='{model}')")
     print("Type 'exit' or 'quit' to stop.\n")
 
     while True:
@@ -84,6 +109,7 @@ def run_interactive_loop(
             collection_name=collection_name,
             model=model,
             show_sources=show_sources,
+            mode=mode,
         )
 
 
@@ -103,6 +129,12 @@ def main() -> None:
     )
     parser.add_argument("--model", default=DEFAULT_CHAT_MODEL, help="OpenAI chat model")
     parser.add_argument(
+        "--mode",
+        choices=["dense", "sparse"],
+        default="sparse",
+        help="Retrieval mode: 'sparse' (BM25 chunks only) or 'dense' (cosine + LLM)",
+    )
+    parser.add_argument(
         "--show-sources",
         action="store_true",
         help="Print retrieved chunk previews and scores before the answer",
@@ -110,7 +142,10 @@ def main() -> None:
     args = parser.parse_args()
 
     load_dotenv(dotenv_path=ENV_PATH)
-    collection_name = os.getenv("QDRANT_COLLECTION_NAME", DEFAULT_COLLECTION_NAME)
+    if args.mode == "sparse":
+        collection_name = os.getenv("QDRANT_HYBRID_COLLECTION_NAME", DEFAULT_HYBRID_COLLECTION_NAME)
+    else:
+        collection_name = os.getenv("QDRANT_COLLECTION_NAME", DEFAULT_COLLECTION_NAME)
 
     if args.query:
         query_text = " ".join(args.query).strip()
@@ -121,6 +156,7 @@ def main() -> None:
             collection_name=collection_name,
             model=args.model,
             show_sources=args.show_sources,
+            mode=args.mode,
         )
     else:
         run_interactive_loop(
@@ -129,6 +165,7 @@ def main() -> None:
             collection_name=collection_name,
             model=args.model,
             show_sources=args.show_sources,
+            mode=args.mode,
         )
 
 

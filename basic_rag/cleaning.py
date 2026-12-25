@@ -173,3 +173,34 @@ def chunk_document(
 
     _flush_buffer(buffer, current_section, person, source_file, chunks)
     return chunks
+
+
+# Compact English stopword set for BM25 tokenization (no external corpus download required)
+DEFAULT_STOPWORDS: frozenset[str] = frozenset({
+    "a", "about", "above", "after", "again", "against", "all", "am", "an", "and",
+    "any", "are", "aren't", "as", "at", "be", "because", "been", "before", "being",
+    "below", "between", "both", "but", "by", "can", "could", "did", "do", "does",
+    "doing", "don't", "down", "during", "each", "few", "for", "from", "further",
+    "had", "has", "have", "having", "he", "her", "here", "hers", "herself", "him",
+    "himself", "his", "how", "i", "if", "in", "into", "is", "it", "its", "itself",
+    "just", "me", "more", "most", "my", "myself", "no", "nor", "not", "now", "of",
+    "off", "on", "once", "only", "or", "other", "our", "ours", "ourselves", "out",
+    "over", "own", "same", "she", "should", "so", "some", "such", "than", "that",
+    "the", "their", "theirs", "them", "themselves", "then", "there", "these",
+    "they", "this", "those", "through", "to", "too", "under", "until", "up",
+    "very", "was", "we", "were", "what", "when", "where", "which", "while", "who",
+    "whom", "why", "will", "with", "would", "you", "your", "yours", "yourself",
+    "yourselves",
+})
+
+
+def clean_for_bm25(
+    text: str,
+    stopwords: frozenset[str] | set[str] = DEFAULT_STOPWORDS,
+) -> list[str]:
+    """Normalize text, strip punctuation/extra spaces/stopwords, and return BM25 tokens."""
+    normalized = unicodedata.normalize("NFKC", text).lower()
+    alnum_only = re.sub(r"[^a-z0-9\s]", " ", normalized)
+    collapsed = re.sub(r"\s+", " ", alnum_only).strip()
+    return [tok for tok in collapsed.split() if len(tok) > 1 and tok not in stopwords]
+
