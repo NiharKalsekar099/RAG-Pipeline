@@ -43,11 +43,12 @@ flowchart LR
 
 ### 2. CLI & LLM Integration
 
-#### [MODIFY] [querying_pipeline.py](../querying_pipeline.py)
+#### [MODIFY] [querying_pipeline.py](../querying_pipeline.py) & [llm.py](../llm.py)
 - Updated `--mode` to `choices=["hybrid", "dense", "sparse"]` with `default="hybrid"`.
 - Added `--dense-weight` (default `0.60`) and `--sparse-weight` (default `0.40`) CLI arguments.
-- Updated `--show-sources` output to display `dense_rank` and `sparse_rank` alongside the fused RRF score.
-- In `hybrid` mode, passes the fused top-k chunks directly to `generate_answer()` in [llm.py](../llm.py) for a grounded, cited response.
+- Added `SHOW_CHUNKS_WITH_ANSWER = False` toggle and `--show-chunks` (alias `--show-sources`) / `--llm-only` CLI flags (paired with `include_sources` in `generate_answer()`):
+  - `--llm-only` (default): prints only the grounded LLM answer.
+  - `--show-chunks`: prints the full retrieved chunks with RRF scores, `dense_rank`, and `sparse_rank`, followed by the LLM answer and `Sources:` footer.
 
 ---
 
@@ -57,7 +58,7 @@ flowchart LR
    - Verified `0.60 / (60 + 1) + 0.40 / (60 + 2)` and deduplication/ranking across mock dense and sparse lists.
 2. **Live Hybrid Queries**:
    ```powershell
-   python basic_rag/querying_pipeline.py --mode hybrid --show-sources "when was sam altman born"
-   python basic_rag/querying_pipeline.py --mode hybrid --show-sources "What is Dario Amodei's stance on AI safety?"
+   python basic_rag/querying_pipeline.py --mode hybrid --show-chunks "when was sam altman born"
+   python basic_rag/querying_pipeline.py --mode hybrid --llm-only "What is Dario Amodei's stance on AI safety?"
    ```
-   - Confirmed `--show-sources` displays RRF scores with `dense_rank` / `sparse_rank`, and `gpt-4o-mini` returns grounded answers with inline citations.
+   - Confirmed `--show-chunks` displays full chunks + RRF scores with `dense_rank` / `sparse_rank` + cited answer, and `--llm-only` prints only the grounded LLM answer.

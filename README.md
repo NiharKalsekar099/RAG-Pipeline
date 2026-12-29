@@ -80,12 +80,15 @@ A multi-phase RAG system over biographical Wikipedia text files (`altman.txt`, `
    # Phase 1 & 3: Index documents (dense + BM25 sparse vectors) into Qdrant Cloud
    python basic_rag/indexing_pipeline.py
 
-   # Phase 4: Hybrid search (60% dense + 40% sparse via Weighted RRF) + OpenAI LLM (default)
-   python basic_rag/querying_pipeline.py --mode hybrid --show-sources "when was sam altman born"
+   # Phase 4: Hybrid search (60% dense + 40% sparse via Weighted RRF) + OpenAI LLM (default, LLM output only)
+   python basic_rag/querying_pipeline.py "when was sam altman born"
+
+   # Phase 4: Hybrid search showing retrieved chunks, dense/sparse ranks & RRF scores + LLM answer
+   python basic_rag/querying_pipeline.py --show-chunks "when was sam altman born"
 
    # Phase 3: Sparse BM25 retrieval (prints retrieved chunks & scores only)
    python basic_rag/querying_pipeline.py --mode sparse --top-k 3 "when was sam altman born"
 
    # Phase 2: Dense RAG Q&A with OpenAI LLM
-   python basic_rag/querying_pipeline.py --mode dense "What did Sam Altman do at Y Combinator?" --show-sources
+   python basic_rag/querying_pipeline.py --mode dense --show-chunks "What did Sam Altman do at Y Combinator?"
    ```
