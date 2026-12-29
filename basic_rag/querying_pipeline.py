@@ -7,7 +7,9 @@ from dotenv import load_dotenv
 
 from llm import DEFAULT_CHAT_MODEL, generate_answer
 from retriever import (
+    DEFAULT_DENSE_WEIGHT,
     DEFAULT_SCORE_THRESHOLD,
+    DEFAULT_SPARSE_WEIGHT,
     DEFAULT_TOP_K,
     RetrievedChunk,
     retrieve_relevant_chunks,
@@ -15,20 +17,26 @@ from retriever import (
 from vector_store import DEFAULT_COLLECTION_NAME, DEFAULT_HYBRID_COLLECTION_NAME
 
 ENV_PATH = Path(__file__).resolve().parent / ".env"
+SHOW_CHUNKS_WITH_ANSWER = False  # Toggle: True = chunks + LLM output, False = LLM output only
 
 
 def print_retrieved_sources(chunks: list[RetrievedChunk]) -> None:
-    """Print retrieved chunk metadata and text previews for debugging."""
+    """Print retrieved chunk metadata, ranks/scores, and text."""
     print(f"\n[Retrieved {len(chunks)} chunks]")
-    print("-" * 50)
+    print("=" * 60)
     for idx, chunk in enumerate(chunks, start=1):
-        preview = chunk.text[:200].replace("\n", " ")
-        if len(chunk.text) > 200:
-            preview += "..."
+        rank_info = ""
+        if chunk.dense_rank is not None or chunk.sparse_rank is not None:
+            d_rank = chunk.dense_rank if chunk.dense_rank is not None else "-"
+            s_rank = chunk.sparse_rank if chunk.sparse_rank is not None else "-"
+            rank_info = f", dense_rank: {d_rank}, sparse_rank: {s_rank}"
         print(
-            f"{idx}. {chunk.person} — {chunk.section} "
-            f"(chunk {chunk.chunk_index}, score: {chunk.score:.4f})\n   {preview}\n"
+            f"\n[{idx}] {chunk.person} — {chunk.section} "
+            f"(chunk {chunk.chunk_index}, score: {chunk.score:.4f}{rank_info})"
         )
+        print("-" * 60)
+        print(chunk.text)
+    print("\n" + "=" * 60)
 
 
 def print_sparse_chunks(chunks: list[RetrievedChunk]) -> None:
@@ -56,15 +64,19 @@ def answer_query(
     collection_name: str,
     model: str,
     show_sources: bool,
-    mode: str = "dense",
+    mode: str = "hybrid",
+    dense_weight: float = DEFAULT_DENSE_WEIGHT,
+    sparse_weight: float = DEFAULT_SPARSE_WEIGHT,
 ) -> None:
-    """Retrieve matching chunks (sparse-only prints chunks; dense runs RAG + LLM)."""
+    """Retrieve matching chunks (sparse-only prints chunks; hybrid/dense run RAG + LLM)."""
     chunks = retrieve_relevant_chunks(
         query_text=query_text,
         top_k=top_k,
-        score_threshold=None if mode == "sparse" else threshold,
+        score_threshold=None if mode in {"sparse", "hybrid"} else threshold,
         collection_name=collection_name,
         mode=mode,
+        dense_weight=dense_weight,
+        sparse_weight=sparse_weight,
     )
     if mode == "sparse":
         print_sparse_chunks(chunks)
@@ -73,7 +85,12 @@ def answer_query(
     if show_sources:
         print_retrieved_sources(chunks)
 
-    result = generate_answer(query_text=query_text, chunks=chunks, model=model)
+    result = generate_answer(
+        query_text=query_text,
+        chunks=chunks,
+        model=model,
+        include_sources=show_sources,
+    )
     print(f"\n{result}\n")
 
 
@@ -83,7 +100,9 @@ def run_interactive_loop(
     collection_name: str,
     model: str,
     show_sources: bool,
-    mode: str = "dense",
+    mode: str = "hybrid",
+    dense_weight: float = DEFAULT_DENSE_WEIGHT,
+    sparse_weight: float = DEFAULT_SPARSE_WEIGHT,
 ) -> None:
     """Run an interactive Q&A loop until the user types 'exit' or 'quit'."""
     print(f"Interactive RAG Q&A (mode='{mode}', collection='{collection_name}', model='{model}')")
@@ -110,6 +129,8 @@ def run_interactive_loop(
             model=model,
             show_sources=show_sources,
             mode=mode,
+            dense_weight=dense_weight,
+            sparse_weight=sparse_weight,
         )
 
 
@@ -130,19 +151,42 @@ def main() -> None:
     parser.add_argument("--model", default=DEFAULT_CHAT_MODEL, help="OpenAI chat model")
     parser.add_argument(
         "--mode",
-        choices=["dense", "sparse"],
-        default="sparse",
-        help="Retrieval mode: 'sparse' (BM25 chunks only) or 'dense' (cosine + LLM)",
+        choices=["hybrid", "dense", "sparse"],
+        default="hybrid",
+        help="Retrieval mode: 'hybrid' (weighted RRF + LLM), 'dense' (cosine + LLM), or 'sparse' (BM25 chunks only)",
     )
     parser.add_argument(
+        "--dense-weight",
+        type=float,
+        default=DEFAULT_DENSE_WEIGHT,
+        help="Weight for dense retrieval in hybrid RRF mode (default: 0.60)",
+    )
+    parser.add_argument(
+        "--sparse-weight",
+        type=float,
+        default=DEFAULT_SPARSE_WEIGHT,
+        help="Weight for sparse BM25 retrieval in hybrid RRF mode (default: 0.40)",
+    )
+    show_group = parser.add_mutually_exclusive_group()
+    show_group.add_argument(
+        "--show-chunks",
         "--show-sources",
+        dest="show_sources",
         action="store_true",
-        help="Print retrieved chunk previews and scores before the answer",
+        default=None,
+        help="Print retrieved chunks and scores along with the LLM answer",
+    )
+    show_group.add_argument(
+        "--llm-only",
+        dest="show_sources",
+        action="store_false",
+        help="Print only the LLM answer without retrieved chunks or sources",
     )
     args = parser.parse_args()
+    show_sources = SHOW_CHUNKS_WITH_ANSWER if args.show_sources is None else args.show_sources
 
     load_dotenv(dotenv_path=ENV_PATH)
-    if args.mode == "sparse":
+    if args.mode in {"hybrid", "sparse"}:
         collection_name = os.getenv("QDRANT_HYBRID_COLLECTION_NAME", DEFAULT_HYBRID_COLLECTION_NAME)
     else:
         collection_name = os.getenv("QDRANT_COLLECTION_NAME", DEFAULT_COLLECTION_NAME)
@@ -155,8 +199,10 @@ def main() -> None:
             threshold=args.threshold,
             collection_name=collection_name,
             model=args.model,
-            show_sources=args.show_sources,
+            show_sources=show_sources,
             mode=args.mode,
+            dense_weight=args.dense_weight,
+            sparse_weight=args.sparse_weight,
         )
     else:
         run_interactive_loop(
@@ -164,8 +210,10 @@ def main() -> None:
             threshold=args.threshold,
             collection_name=collection_name,
             model=args.model,
-            show_sources=args.show_sources,
+            show_sources=show_sources,
             mode=args.mode,
+            dense_weight=args.dense_weight,
+            sparse_weight=args.sparse_weight,
         )
 
 

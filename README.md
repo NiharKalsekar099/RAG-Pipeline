@@ -1,6 +1,6 @@
 # RAG Pipeline
 
-A modular Retrieval-Augmented Generation (RAG) pipeline built with Python, **Qdrant Cloud**, and **OpenAI** (`text-embedding-3-small` & `gpt-4o-mini`), supporting both **dense semantic search** and **sparse BM25 keyword retrieval**.
+A modular Retrieval-Augmented Generation (RAG) pipeline built with Python, **Qdrant Cloud**, and **OpenAI** (`text-embedding-3-small` & `gpt-4o-mini`), supporting **dense semantic search**, **sparse BM25 keyword retrieval**, and **hybrid search with Weighted Reciprocal Rank Fusion (RRF)**.
 
 ---
 
@@ -24,6 +24,11 @@ A multi-phase RAG system over biographical Wikipedia text files (`altman.txt`, `
   - **Sparse Search (`basic_rag/retriever.py`)**: Tokenizes the query with `clean_for_bm25()`, builds a sparse query vector, and queries Qdrant's `"sparse"` inverted index (`Modifier.IDF`).
   - **Chunk Inspection**: Prints the top-k matching chunks and BM25 scores directly without calling the LLM.
 
+- **Phase 4 — Hybrid Search with Weighted RRF (`basic_rag/querying_pipeline.py --mode hybrid`, default)**:
+  - **Prefetch**: Fetches top-10 candidates from `"dense"` (`score_threshold=None`) and top-10 from `"sparse"` in `people_hybrid`.
+  - **Weighted RRF Fusion (`basic_rag/retriever.py`)**: Combines rankings using $0.60 \cdot \frac{1}{60 + \text{rank}_{\text{dense}}} + 0.40 \cdot \frac{1}{60 + \text{rank}_{\text{sparse}}}$ (`c=60`, 60% dense / 40% sparse) to select the top-k chunks.
+  - **Grounded Generation (`basic_rag/llm.py`)**: Passes the fused top-k chunks to `gpt-4o-mini` for a grounded, cited answer.
+
 ---
 
 ## Project Structure
@@ -32,20 +37,21 @@ A multi-phase RAG system over biographical Wikipedia text files (`altman.txt`, `
 .
 ├── basic_rag/
 │   ├── data/                   # Biographical knowledge-base text files
-│   ├── docs/                   # Phase 1–3 implementation notes & architecture diagram
+│   ├── docs/                   # Phase 1–4 implementation notes & architecture diagram
 │   │   ├── ARCHITECTURE.md
 │   │   ├── Phase1Implementation.MD
 │   │   ├── Phase2Implementation.MD
-│   │   └── Phase3Implementation.MD
+│   │   ├── Phase3Implementation.MD
+│   │   └── Phase4Implementation.MD
 │   ├── loader.py               # Phase 1: Document loader
 │   ├── cleaning.py             # Phase 1 & 3: Text cleaning, chunking, and BM25 tokenization
 │   ├── embeddings.py           # Phase 1 & 2: OpenAI dense embedding generation
 │   ├── sparse_embeddings.py    # Phase 3: BM25 sparse vector generation (TF + doc-length norm)
 │   ├── vector_store.py         # Phase 1–3: Qdrant Cloud collection (dense + sparse) & upserts
 │   ├── indexing_pipeline.py    # Phase 1 & 3: Indexing CLI orchestrator
-│   ├── retriever.py            # Phase 2 & 3: Dense & sparse BM25 Qdrant retrieval
-│   ├── llm.py                  # Phase 2: Grounded prompt & OpenAI chat completion
-│   └── querying_pipeline.py    # Phase 2 & 3: Interactive / single-shot Q&A CLI (--mode sparse|dense)
+│   ├── retriever.py            # Phase 2–4: Dense, sparse BM25 & hybrid RRF Qdrant retrieval
+│   ├── llm.py                  # Phase 2 & 4: Grounded prompt & OpenAI chat completion
+│   └── querying_pipeline.py    # Phase 2–4: Interactive / single-shot Q&A CLI (--mode hybrid|dense|sparse)
 ├── requirements.txt            # Core Python dependencies
 └── .gitignore
 ```
@@ -74,7 +80,10 @@ A multi-phase RAG system over biographical Wikipedia text files (`altman.txt`, `
    # Phase 1 & 3: Index documents (dense + BM25 sparse vectors) into Qdrant Cloud
    python basic_rag/indexing_pipeline.py
 
-   # Phase 3: Sparse BM25 retrieval (prints retrieved chunks & scores)
+   # Phase 4: Hybrid search (60% dense + 40% sparse via Weighted RRF) + OpenAI LLM (default)
+   python basic_rag/querying_pipeline.py --mode hybrid --show-sources "when was sam altman born"
+
+   # Phase 3: Sparse BM25 retrieval (prints retrieved chunks & scores only)
    python basic_rag/querying_pipeline.py --mode sparse --top-k 3 "when was sam altman born"
 
    # Phase 2: Dense RAG Q&A with OpenAI LLM

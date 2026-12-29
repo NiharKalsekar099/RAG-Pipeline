@@ -44,6 +44,7 @@ def generate_answer(
     chunks: list[RetrievedChunk],
     model: str = DEFAULT_CHAT_MODEL,
     api_key: str | None = None,
+    include_sources: bool = True,
 ) -> str:
     """Generate a strictly grounded answer from retrieved chunks via OpenAI Chat Completions."""
     if not chunks:
@@ -69,5 +70,7 @@ def generate_answer(
             {"role": "user", "content": user_message},
         ],
     )
-    answer = response.choices[0].message.content or ""
-    return f"{answer.strip()}\n\n{format_sources_footer(chunks)}"
+    answer = (response.choices[0].message.content or "").strip()
+    if include_sources:
+        return f"{answer}\n\n{format_sources_footer(chunks)}"
+    return answer

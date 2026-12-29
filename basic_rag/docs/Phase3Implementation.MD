@@ -81,7 +81,7 @@ Kept `clean_text()` and `chunk_document()` unchanged so dense embeddings and `pa
 - In `"sparse"` mode, builds `create_sparse_query_vector(query_text)` and queries Qdrant with `using="sparse"` (without the `[0, 1]` cosine `score_threshold`, since BM25 scores are unbounded positive floats).
 
 #### [MODIFY] [querying_pipeline.py](../querying_pipeline.py)
-- Added `--mode` (`choices=["dense", "sparse"]`, default `"sparse"`).
+- Added `--mode` (`choices=["hybrid", "dense", "sparse"]`, defaulting to `"hybrid"` as of Phase 4).
 - In `sparse` mode, prints the retrieved chunks with person, section, source file, chunk index, BM25 score, and full chunk text directly without calling the OpenAI LLM.
 
 ---
